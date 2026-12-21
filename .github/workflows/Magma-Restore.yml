@@ -113,7 +113,7 @@ jobs:
         run: |
           last=$(git log -1 --format=%ct)
           now=$(date +%s)
-          if [ $((now - last)) -gt 2592000 ]; then
+          if [ ! -f time.txt ] || [ $((now - last)) -gt 2592000 ]; then
             date -u +%FT%TZ > time.txt
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
