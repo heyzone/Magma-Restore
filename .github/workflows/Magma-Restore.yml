@@ -2,6 +2,11 @@ name: Magmanode Restore
 
 on:
   workflow_dispatch:
+    inputs:
+      use_warp:
+        description: "是否启用 WARP 出口（false = runner 直连）"
+        type: boolean
+        default: true
   schedule:
     - cron: "5 */12 * * *"
 
@@ -33,6 +38,7 @@ jobs:
       # WARP（提供干净 IP）
       # =========================
       - name: 创建 WARP 网络
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.use_warp }}
         uses: fscarmen/warp-on-actions@v1.3
         with:
           stack: dual
@@ -123,3 +129,4 @@ jobs:
           else
             echo "仓库近期有提交，无需更新 time.txt"
           fi
+
