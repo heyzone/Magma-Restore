@@ -45,33 +45,40 @@ jobs:
           mode: client
 
       # =========================
-      # 系统依赖
-      # xvfb：SeleniumBase UC mode headed 模式需要虚拟显示
+      # 系统依赖 + Google Chrome
+      # Pure CDP 走本机 google-chrome，不再装 chromedriver / uc-driver。
+      # xvfb-run 提供唯一的 DISPLAY，PyAutoGUI 和 Chrome 必须在同一块屏上。
       # =========================
-      - name: 安装系统依赖
+      - name: 安装系统依赖和 Chrome
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y \
             xvfb wget curl jq \
             python3-tk python3-dev \
+            python3-xlib xdotool scrot \
+            fonts-liberation \
             libnss3 libatk1.0-0 libatk-bridge2.0-0 \
             libcups2 libdrm2 libxkbcommon0 libxcomposite1 \
             libxdamage1 libxfixes3 libxrandr2 libgbm1 \
             libasound2 libpango-1.0-0 libcairo2
-          echo "✅ 系统依赖安装完成"
+          wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          sudo apt-get install -y /tmp/chrome.deb
+          google-chrome --version
+          command -v google-chrome
+          echo "✅ 系统依赖和 Chrome 安装完成"
 
       # =========================
       # Python 依赖
-      # seleniumbase：UC mode 处理 Cloudflare Turnstile
-      # requests：TG 通知
+      # 锁 4.60.4：CDP API 已包含 gui_click_captcha / solve_captcha。
+      # 不执行 seleniumbase install uc-driver，避免再把 WebDriver 拉回来。
       # =========================
       - name: 安装 Python 依赖
         run: |
           pip install --upgrade pip --break-system-packages || pip install --upgrade pip
-          pip install seleniumbase requests --break-system-packages || \
-            pip install seleniumbase requests
-          seleniumbase install uc-driver || true
-          python -c "from seleniumbase import SB; print('✅ seleniumbase 导入成功')"
+          pip install "seleniumbase==4.60.4" requests pyautogui pillow python-xlib \
+            --break-system-packages || \
+            pip install "seleniumbase==4.60.4" requests pyautogui pillow python-xlib
+          python -c "from seleniumbase import sb_cdp; import seleniumbase; print('✅ seleniumbase', getattr(seleniumbase, '__version__', 'ok'))"
 
       - name: 检查 IP
         run: |
@@ -80,7 +87,9 @@ jobs:
 
       # =========================
       # 运行
-      # xvfb-run：为 headed Chrome 提供虚拟 X 显示
+      # 不要再写死 DISPLAY=:99。xvfb-run --auto-servernum 会给子进程
+      # 分配自己的 DISPLAY；写死 :99 时，点击会打到另一块空屏上。
+      # 登录失败必须让这一步失败。截图步骤是 if: always()，仍会上传。
       # =========================
       - name: 运行 restore.py
         env:
@@ -89,12 +98,14 @@ jobs:
           TG_TOKEN:       ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID:     ${{ secrets.TG_CHAT_ID }}
           MAX_RETRY:      "3"
-          DISPLAY:        ":99"
+          CHROME_BIN:     /usr/bin/google-chrome
+          LANG:           en_US.UTF-8
+          LC_ALL:         en_US.UTF-8
+          PYTHONUNBUFFERED: "1"
         run: |
           xvfb-run --auto-servernum \
-            --server-args="-screen 0 1920x1080x24 -ac" \
+            --server-args="-screen 0 1920x1080x24 -ac +extension GLX" \
             python scripts/restore.py
-        continue-on-error: true
 
       - name: 上传截图
         uses: actions/upload-artifact@v4
@@ -129,4 +140,3 @@ jobs:
           else
             echo "仓库近期有提交，无需更新 time.txt"
           fi
-
