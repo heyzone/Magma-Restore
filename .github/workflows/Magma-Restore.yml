@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       use_warp:
-        description: "是否启用 WARP 出口（false = runner 直连）"
+        description: "是否启用 WARP 出口（false = runner 直连）。104.28 的 WARP 地址会被 Turnstile 直接判失败，默认关。"
         type: boolean
-        default: true
+        default: false
   schedule:
     - cron: "5 */12 * * *"
 
@@ -37,8 +37,10 @@ jobs:
       # =========================
       # WARP（提供干净 IP）
       # =========================
+      # 定时任务不再强制 WARP。104.28.x 是 Cloudflare 出口，Turnstile 会判失败。
+      # 只有手动勾选 use_warp 才走 WARP。
       - name: 创建 WARP 网络
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.use_warp }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.use_warp }}
         uses: fscarmen/warp-on-actions@v1.3
         with:
           stack: dual
